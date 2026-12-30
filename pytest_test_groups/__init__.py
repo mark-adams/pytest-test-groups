@@ -99,9 +99,8 @@ def pytest_collection_modifyitems(session, config, items):
     group_by = groupByHandlers[group_by]
     items[:] = group_by(items, group_count, group_id)
 
-    if len(items) == 0:
-        raise pytest.UsageError('Invalid test-group argument')
-
+    # An empty group is valid when -k/-m filtering (or a small suite) leaves
+    # fewer tests than groups. pytest itself exits successfully with 0 tests.
     if seed is not None:
         items = _sort_in_original_order(items, original_items)
 

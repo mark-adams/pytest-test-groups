@@ -179,7 +179,32 @@ def test_group_runs_after_std_item_collection(testdir):
     result = testdir.runpytest_subprocess('-k', 'test_y', '--test-group-count', '2', '--test-group', '1')
     result.assert_outcomes(passed=1)
 
+    # Group 2 is empty after -k filtering; that must not be a usage error so CI
+    # shards can always run every group id safely (see issue #29).
     result = testdir.runpytest_subprocess('-k', 'test_y', '--test-group-count', '2', '--test-group', '2')
+    assert result.ret == 5  # pytest: no tests collected
+    assert 'Invalid test-group argument' not in result.stderr.str()
+    result.stdout.fnmatch_lines([
+        'Running test group #2 (0 tests)'
+    ])
+
+
+def test_empty_group_after_filter_is_ok(testdir):
+    """Regression for #29: fewer selected tests than groups is not an error."""
+    testdir.makepyfile("""
+        def test_only(): pass
+    """)
+
+    # One test into two groups: group 2 is empty
+    result = testdir.runpytest_subprocess('--test-group-count', '2', '--test-group', '2')
+    assert result.ret == 5
+    assert 'Invalid test-group argument' not in result.stderr.str()
+    result.stdout.fnmatch_lines([
+        'Running test group #2 (0 tests)'
+    ])
+
+    # Out-of-range group id is still invalid
+    result = testdir.runpytest_subprocess('--test-group-count', '2', '--test-group', '3')
     assert 'Invalid test-group argument' in result.stderr.str()
 
 
